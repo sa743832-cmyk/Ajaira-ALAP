@@ -11,7 +11,9 @@ import {
   Zap,
 } from 'lucide-react';
 import type { Language, LiveStats, PageView } from '../types/chat';
+import { BannerAd300x250 } from './BannerAd300x250';
 import { Header } from './Header';
+import { NativeAdSlot } from './NativeAdSlot';
 
 interface LandingPageProps {
   lang: Language;
@@ -398,6 +400,9 @@ export function LandingPage({
           </div>
         </section>
 
+        {/* Native Sponsored Slot */}
+        <NativeAdSlot lang={lang} />
+
         {/* How It Works */}
         <section id="how-it-works" className="mx-auto max-w-6xl px-6 py-20">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
@@ -541,6 +546,9 @@ export function LandingPage({
             </div>
           </div>
         </section>
+
+        {/* Isolated 300x250 Sponsored Banner */}
+        <BannerAd300x250 lang={lang} />
       </main>
 
       {/* Footer */}

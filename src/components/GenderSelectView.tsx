@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Moon, Sun } from 'lucide-react';
 import { AVAILABLE_INTERESTS } from '../data/prompts';
 import type { Gender, Language, LiveStats, Region } from '../types/chat';
+import { BannerAd320x50 } from './BannerAd320x50';
 import { BrandMark } from './BrandMark';
 
 interface GenderSelectViewProps {
@@ -241,6 +242,10 @@ export function GenderSelectView({
           </button>
         </div>
       </main>
+
+      <footer className="pb-6 pt-2">
+        <BannerAd320x50 lang={lang} />
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { ArrowLeft, Moon, Sun } from 'lucide-react';
 import { LEGAL_CONTENT } from '../data/prompts';
 import type { Language, PageView } from '../types/chat';
+import { BannerAd320x50 } from './BannerAd320x50';
 import { BrandMark } from './BrandMark';
 
 interface InfoPagesProps {
@@ -115,6 +116,8 @@ export function InfoPages({
             {lang === 'bn' ? 'চ্যাট শুরু করুন' : 'Start Chat'}
           </button>
         </div>
+
+        <BannerAd320x50 lang={lang} className="mt-10" />
       </main>
     </div>
   );
