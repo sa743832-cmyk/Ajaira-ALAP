@@ -1,0 +1,6 @@
+{
+  "name": "Two Strangers",
+  "description": "Anonymous one-on-one text chat for Bangladesh and worldwide. No sign-up, no history, with live Tic-Tac-Toe and icebreakers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
