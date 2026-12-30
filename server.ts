@@ -1318,6 +1318,14 @@ async function startServer(): Promise<void> {
     clearInterval(heartbeat);
   });
 
+  // Serve Google Search Console HTML verification file directly at root path.
+  app.get('/google08b302d789f3a4db.html', (_req: Request, res: Response) => {
+    const publicFile = path.resolve(__dirname, 'public', 'google08b302d789f3a4db.html');
+    const distFile = path.resolve(__dirname, 'dist', 'google08b302d789f3a4db.html');
+    const filePath = fs.existsSync(publicFile) ? publicFile : distFile;
+    res.type('text/html; charset=utf-8').sendFile(filePath);
+  });
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
