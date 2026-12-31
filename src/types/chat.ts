@@ -1,5 +1,4 @@
 export type Region = 'bangladesh' | 'worldwide';
-export type Gender = 'male' | 'female';
 export type Language = 'bn' | 'en';
 
 export type PageView =
@@ -33,10 +32,7 @@ export interface ChatMessage {
 
 export interface LiveStats {
   totalOnline: number;
-  maleOnline: number;
-  femaleOnline: number;
-  waitingMale: number;
-  waitingFemale: number;
+  waitingCount: number;
   activeChats: number;
 }
 
@@ -61,8 +57,7 @@ export interface MatchPayload {
   roomId: string;
   region: Region;
   sharedInterests: string[];
-  partnerGender: Gender | null;
-  matchType: 'cross_gender' | 'same_gender' | 'invite';
+  matchType: 'random' | 'invite';
   isInvite: boolean;
   connectedAt: number;
 }
@@ -81,13 +76,9 @@ export type ServerEvent =
   | {
       type: 'queue:joined';
       region: Region;
-      gender: Gender;
       interests: string[];
       inviteCode: string | null;
-      priorityEndsAt: number;
-      priorityWindowMs: number;
     }
-  | { type: 'queue:priority_expired'; message: string }
   | { type: 'queue:left' }
   | { type: 'matched'; payload: MatchPayload }
   | {
@@ -129,17 +120,14 @@ export interface AdminReportItem {
 export interface AdminRoomItem {
   id: string;
   region: Region;
-  matchType: 'cross_gender' | 'same_gender' | 'invite';
-  genders: [Gender | null, Gender | null];
+  matchType: 'random' | 'invite';
   connectedAt: number;
   messageCount: number;
 }
 
 export interface AdminQueueItem {
-  gender: Gender | null;
   region: Region;
   waitSeconds: number;
-  priorityActive: boolean;
   inviteOnly: boolean;
 }
 

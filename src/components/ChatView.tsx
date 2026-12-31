@@ -37,7 +37,6 @@ interface ChatViewProps {
   region: Region;
   selectedInterests: string[];
   inviteCode: string | null;
-  priorityEndsAt: number | null;
   match: MatchPayload | null;
   messages: ChatMessage[];
   partnerTyping: boolean;
@@ -112,7 +111,6 @@ export function ChatView({
   region,
   selectedInterests,
   inviteCode,
-  priorityEndsAt,
   match,
   messages,
   partnerTyping,
@@ -146,7 +144,6 @@ export function ChatView({
   const [shareOpen, setShareOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [priorityRemaining, setPriorityRemaining] = useState(0);
 
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -160,7 +157,6 @@ export function ChatView({
   useEffect(() => {
     setElapsedSeconds(0);
     if (phase !== 'searching' && phase !== 'connected') {
-      setPriorityRemaining(0);
       return;
     }
 
@@ -168,16 +164,11 @@ export function ChatView({
     const tick = () => {
       const now = Date.now();
       setElapsedSeconds(Math.max(0, Math.floor((now - startTime) / 1000)));
-      if (phase === 'searching' && priorityEndsAt) {
-        setPriorityRemaining(Math.max(0, Math.ceil((priorityEndsAt - now) / 1000)));
-      } else {
-        setPriorityRemaining(0);
-      }
     };
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [phase, match, priorityEndsAt]);
+  }, [phase, match]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -512,13 +503,9 @@ export function ChatView({
 
                   {!inviteCode && (
                     <p className="mt-2.5 text-sm font-medium text-violet-700 dark:text-fuchsia-300">
-                      {priorityRemaining > 0
-                        ? lang === 'bn'
-                          ? `বিপরীত Gender অগ্রাধিকার চলছে · ${priorityRemaining} সেকেন্ড বাকি`
-                          : `Prioritizing opposite gender · ${priorityRemaining}s left`
-                        : lang === 'bn'
-                          ? 'এখন যেকোনো অপেক্ষমাণ ব্যবহারকারীর সঙ্গে ম্যাচ খোঁজা হচ্ছে'
-                          : 'Searching across everyone waiting online'}
+                      {lang === 'bn'
+                        ? 'ফাস্ট র‍্যান্ডম ম্যাচিং চালু আছে · কোনো অপেক্ষা নেই'
+                        : 'Fast random matching active · zero delay'}
                     </p>
                   )}
 
@@ -528,14 +515,14 @@ export function ChatView({
                         ? 'নিচের ইনভাইট লিংকটি কপি করে বন্ধুকে পাঠান অথবা আরেকটি ব্রাউজার ট্যাবে খুলুন।'
                         : 'Share the invite link below or open it in another browser tab to connect immediately.'
                       : lang === 'bn'
-                        ? 'কেউ অনলাইনে এলেই সঙ্গে সঙ্গে সংযুক্ত হবেন। পরীক্ষা করতে চাইলে লিংকটি আরেকটি ট্যাবে খুলুন।'
-                        : 'You will connect automatically as soon as someone joins. Open this link in a second browser tab to test live matching.'}
+                        ? 'কেউ অনলাইনে এলেই মুহূর্তেই সংযুক্ত হবেন। পরীক্ষা করতে চাইলে লিংকটি আরেকটি ট্যাবে খুলুন।'
+                        : 'You will connect immediately as soon as someone joins. Open this link in a second browser tab to test live matching.'}
                   </p>
 
                   <p className="mt-4 font-mono text-xs text-[#655D7A] tabular-nums dark:text-[#9A90B3]">
                     {lang === 'bn'
-                      ? `${stats.totalOnline} জন অনলাইন · ${stats.waitingMale} ছেলে অপেক্ষায় · ${stats.waitingFemale} মেয়ে অপেক্ষায় · ${formatDuration(elapsedSeconds)}`
-                      : `${stats.totalOnline} online · ${stats.waitingMale} M waiting · ${stats.waitingFemale} F waiting · ${formatDuration(elapsedSeconds)}`}
+                      ? `${stats.totalOnline} জন অনলাইন · ${stats.waitingCount} জন অপেক্ষায় · ${formatDuration(elapsedSeconds)}`
+                      : `${stats.totalOnline} online · ${stats.waitingCount} waiting · ${formatDuration(elapsedSeconds)}`}
                   </p>
 
                   {selectedInterests.length > 0 && !inviteCode && (

@@ -299,10 +299,7 @@ export function AdminDashboard({ theme, onToggleTheme, onBackHome }: AdminDashbo
   const statCards = overview
     ? [
         { label: 'Total Online', value: overview.stats.totalOnline },
-        { label: 'Male Online', value: overview.stats.maleOnline },
-        { label: 'Female Online', value: overview.stats.femaleOnline },
-        { label: 'Waiting Male', value: overview.stats.waitingMale },
-        { label: 'Waiting Female', value: overview.stats.waitingFemale },
+        { label: 'Waiting Now', value: overview.stats.waitingCount },
         { label: 'Active Chats', value: overview.stats.activeChats },
       ]
     : [];
@@ -364,7 +361,7 @@ export function AdminDashboard({ theme, onToggleTheme, onBackHome }: AdminDashbo
         )}
 
         {/* Live Counters */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <section className="grid grid-cols-3 gap-3">
           {statCards.map((card) => (
             <div
               key={card.label}
@@ -443,7 +440,6 @@ export function AdminDashboard({ theme, onToggleTheme, onBackHome }: AdminDashbo
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-[#171226]/10 text-[#655D7A] dark:border-[#F4F1FA]/10 dark:text-[#9A90B3]">
                       <tr>
-                        <th className="py-2 pr-3 font-medium">Gender</th>
                         <th className="py-2 pr-3 font-medium">Region</th>
                         <th className="py-2 pr-3 font-medium">Wait</th>
                         <th className="py-2 font-medium">Mode</th>
@@ -452,16 +448,9 @@ export function AdminDashboard({ theme, onToggleTheme, onBackHome }: AdminDashbo
                     <tbody className="divide-y divide-[#171226]/6 dark:divide-[#F4F1FA]/6">
                       {overview.queue.map((q, idx) => (
                         <tr key={idx}>
-                          <td className="py-2.5 pr-3 capitalize">{q.gender || 'unspecified'}</td>
                           <td className="py-2.5 pr-3 capitalize">{q.region}</td>
                           <td className="py-2.5 pr-3 font-mono tabular-nums">{q.waitSeconds}s</td>
-                          <td className="py-2.5">
-                            {q.inviteOnly
-                              ? 'Private Invite'
-                              : q.priorityActive
-                                ? '12s Priority'
-                                : 'Expanded'}
-                          </td>
+                          <td className="py-2.5">{q.inviteOnly ? 'Private Invite' : 'Fast Random'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -487,7 +476,7 @@ export function AdminDashboard({ theme, onToggleTheme, onBackHome }: AdminDashbo
                     <thead className="border-b border-[#171226]/10 text-[#655D7A] dark:border-[#F4F1FA]/10 dark:text-[#9A90B3]">
                       <tr>
                         <th className="py-2 pr-3 font-medium">Room</th>
-                        <th className="py-2 pr-3 font-medium">Pairing</th>
+                        <th className="py-2 pr-3 font-medium">Type</th>
                         <th className="py-2 pr-3 font-medium">Region</th>
                         <th className="py-2 font-medium">Msgs</th>
                       </tr>
@@ -496,9 +485,7 @@ export function AdminDashboard({ theme, onToggleTheme, onBackHome }: AdminDashbo
                       {overview.rooms.map((r) => (
                         <tr key={r.id}>
                           <td className="py-2.5 pr-3 font-mono">{r.id}</td>
-                          <td className="py-2.5 pr-3 capitalize">
-                            {r.genders[0] || '?'} + {r.genders[1] || '?'}
-                          </td>
+                          <td className="py-2.5 pr-3 capitalize">{r.matchType}</td>
                           <td className="py-2.5 pr-3 capitalize">{r.region}</td>
                           <td className="py-2.5 font-mono tabular-nums">{r.messageCount}</td>
                         </tr>

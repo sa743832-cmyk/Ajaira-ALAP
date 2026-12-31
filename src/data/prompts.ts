@@ -269,10 +269,10 @@ export const LEGAL_CONTENT: Record<'privacy' | 'terms' | 'guidelines' | 'about',
         },
       },
       {
-        heading: { bn: '২. Gender ও ম্যাচিং সংক্রান্ত তথ্য', en: '2. Self-reported gender & matching' },
+        heading: { bn: '২. র‍্যান্ডম ম্যাচিং', en: '2. Fast random matching' },
         body: {
-          bn: 'Gender নির্বাচন ব্যবহারকারীর নিজের দেওয়া তথ্য—এটি যাচাইকৃত পরিচয় নয়। সিস্টেম প্রথম ১২ সেকেন্ড বিপরীত Gender-কে অগ্রাধিকার দেয়, তবে ১০০% বিপরীত-Gender ম্যাচ কখনোই নিশ্চিত করে না।',
-          en: 'Gender selection is self-reported and unverified. Our engine prioritizes cross-gender pairing for up to 12 seconds before opening to any waiting user, and cannot guarantee 100% opposite-gender matches.',
+          bn: 'কোনো লিঙ্গ (Gender) শনাক্ত বা নির্বাচন ছাড়াই সম্পূর্ণ র‍্যান্ডম ও দ্রুত ম্যাচিংয়ের মাধ্যমে দুজন ব্যবহারকারীকে তাৎক্ষণিকভাবে যুক্ত করা হয়।',
+          en: 'Our fast matching engine pairs two waiting users completely at random without detecting or requiring gender selection.',
         },
       },
       {
@@ -333,8 +333,8 @@ export const LEGAL_CONTENT: Record<'privacy' | 'terms' | 'guidelines' | 'about',
       {
         heading: { bn: 'ভবিষ্যৎ পরিকল্পনা', en: 'Roadmap' },
         body: {
-          bn: 'প্রথম সংস্করণে টেক্সট চ্যাট, পূর্বনির্ধারিত ছবির গ্যালারি, লাইভ কাউন্টার, ১২ সেকেন্ডের স্মার্ট ম্যাচিং, টিক-ট্যাক-টো, আইসব্রেকার এবং অ্যাডমিন মডারেশন যুক্ত রয়েছে। ভবিষ্যতে প্ল্যাটফর্মটি বিনামূল্যে সচল রাখতে চ্যাটের বাইরে বিরক্তিকর নয় এমন বিজ্ঞাপন যুক্ত হতে পারে।',
-          en: 'Version one includes fast text chat, a curated image gallery, real live counters, 12-second priority matching, Tic-Tac-Toe, bilingual icebreakers, and admin moderation. Non-intrusive ad placements outside active chats may be introduced later to keep the platform free.',
+          bn: 'এই সংস্করণে দ্রুত র‍্যান্ডম টেক্সট চ্যাট, পূর্বনির্ধারিত ছবির গ্যালারি, লাইভ কাউন্টার, টিক-ট্যাক-টো, আইসব্রেকার এবং অ্যাডমিন মডারেশন যুক্ত রয়েছে। পুরো সাইটটি সম্পূর্ণ বিজ্ঞাপনমুক্ত।',
+          en: 'This version includes fast random text chat, a curated image gallery, real live counters, Tic-Tac-Toe, bilingual icebreakers, and admin moderation — completely ad-free.',
         },
       },
     ],

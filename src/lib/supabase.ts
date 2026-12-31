@@ -77,10 +77,7 @@ export async function fetchSupabaseLiveStats(): Promise<LiveStats | null> {
     const row = data as SupabaseLiveStatsRow;
     return {
       totalOnline: Number(row.online) || 0,
-      maleOnline: Number(row.male) || 0,
-      femaleOnline: Number(row.female) || 0,
-      waitingMale: Number(row.waiting_male) || 0,
-      waitingFemale: Number(row.waiting_female) || 0,
+      waitingCount: (Number(row.waiting_male) || 0) + (Number(row.waiting_female) || 0),
       activeChats: Number(row.active_rooms) || 0,
     };
   } catch {

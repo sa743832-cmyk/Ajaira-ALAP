@@ -15,19 +15,18 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
-const CROSS_GENDER_PRIORITY_MS = 12_000;
+const MATCH_SWEEP_MS = 150;
+const STATS_DEBOUNCE_MS = 50;
 const ADMIN_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 
 // Ephemeral runtime salt so raw IP addresses are never stored.
 const SESSION_SALT = crypto.randomBytes(32);
 
 type Region = 'bangladesh' | 'worldwide';
-type Gender = 'male' | 'female';
 type ReactionEmoji = '👍' | '😂' | '❤️' | '😮' | '🙏';
 type GameCell = 'X' | 'O' | null;
 
 const ALLOWED_REGIONS = new Set<Region>(['bangladesh', 'worldwide']);
-const ALLOWED_GENDERS = new Set<Gender>(['male', 'female']);
 const ALLOWED_REACTIONS = new Set<ReactionEmoji>(['👍', '😂', '❤️', '😮', '🙏']);
 const ALLOWED_REPORT_REASONS = new Set<string>([
   'harassment',
@@ -80,14 +79,11 @@ interface ClientSession {
   ws: WebSocket;
   isAlive: boolean;
   region: Region;
-  gender: Gender | null;
   ageConfirmed: boolean;
   interests: string[];
   inviteCode: string | null;
   roomId: string | null;
   queueJoinedAt: number | null;
-  priorityEndsAt: number | null;
-  priorityExpiredNotified: boolean;
   blockedClientIds: Set<string>;
   lastPartnerId: string | null;
   reportedRoomIds: Set<string>;
@@ -110,11 +106,10 @@ interface RoomGame {
 interface ChatRoom {
   id: string;
   region: Region;
-  matchType: 'cross_gender' | 'same_gender' | 'invite';
+  matchType: 'random' | 'invite';
   sharedInterests: string[];
   isInvite: boolean;
   clients: [string, string];
-  genders: [Gender | null, Gender | null];
   connectedAt: number;
   messageCount: number;
   messageIds: Set<string>;
@@ -264,21 +259,10 @@ function isIpBanned(ipHash: string): BanRecord | null {
 }
 
 function getStats() {
-  let maleOnline = 0;
-  let femaleOnline = 0;
-  for (const client of clients.values()) {
-    if (client.gender === 'male') maleOnline += 1;
-    else if (client.gender === 'female') femaleOnline += 1;
-  }
-
-  let waitingMale = 0;
-  let waitingFemale = 0;
   const waitingIds = new Set<string>([...queue, ...inviteRooms.values()]);
+  let waitingCount = 0;
   for (const cid of waitingIds) {
-    const c = clients.get(cid);
-    if (!c) continue;
-    if (c.gender === 'male') waitingMale += 1;
-    else if (c.gender === 'female') waitingFemale += 1;
+    if (clients.has(cid)) waitingCount += 1;
   }
 
   if (clients.size > peakOnline) {
@@ -287,10 +271,7 @@ function getStats() {
 
   return {
     totalOnline: clients.size,
-    maleOnline,
-    femaleOnline,
-    waitingMale,
-    waitingFemale,
+    waitingCount,
     activeChats: rooms.size,
   };
 }
@@ -307,7 +288,7 @@ function scheduleStatsBroadcast(): void {
         client.ws.send(payload);
       }
     }
-  }, 150);
+  }, STATS_DEBOUNCE_MS);
 }
 
 function removeFromQueueAndInvite(client: ClientSession): void {
@@ -323,8 +304,6 @@ function removeFromQueueAndInvite(client: ClientSession): void {
     client.inviteCode = null;
   }
   client.queueJoinedAt = null;
-  client.priorityEndsAt = null;
-  client.priorityExpiredNotified = false;
 }
 
 function getPartnerId(room: ChatRoom, clientId: string): string | null {
@@ -414,11 +393,7 @@ function createRoom(
   removeFromQueueAndInvite(a);
   removeFromQueueAndInvite(b);
 
-  const matchType: 'cross_gender' | 'same_gender' | 'invite' = isInvite
-    ? 'invite'
-    : a.gender && b.gender && a.gender !== b.gender
-      ? 'cross_gender'
-      : 'same_gender';
+  const matchType: 'random' | 'invite' = isInvite ? 'invite' : 'random';
 
   const roomId = crypto.randomUUID();
   const connectedAt = Date.now();
@@ -429,7 +404,6 @@ function createRoom(
     sharedInterests,
     isInvite,
     clients: [a.id, b.id],
-    genders: [a.gender, b.gender],
     connectedAt,
     messageCount: 0,
     messageIds: new Set(),
@@ -450,7 +424,6 @@ function createRoom(
       roomId,
       region,
       sharedInterests,
-      partnerGender: b.gender,
       matchType,
       isInvite,
       connectedAt,
@@ -463,7 +436,6 @@ function createRoom(
       roomId,
       region,
       sharedInterests,
-      partnerGender: a.gender,
       matchType,
       isInvite,
       connectedAt,
@@ -498,14 +470,15 @@ function canBasePair(a: ClientSession, b: ClientSession): boolean {
 }
 
 /**
- * Matches a waiting client using AJaira ALAP's 12-second cross-gender priority rule:
- * 1. Immediately prioritize opposite-gender candidates (with bonus for shared interests).
- * 2. If no opposite-gender candidate exists, wait up to 12 seconds.
- * 3. Once either client's 12-second priority window expires, allow same-gender matching.
+ * Fast, gender-free random matching engine:
+ * - Zero wait window: pairs any two eligible waiting users in the same region immediately.
+ * - Prefers fresh partners over the immediate previous stranger (still allows instant re-pair if only 2 users exist).
+ * - Adds a lightweight bonus for shared interests plus a tiny FIFO nudge for longest waiting users.
+ * - Randomizes ties so pairing stays genuinely random.
  */
-function findBestMatchFor(client: ClientSession, now: number): { partner: ClientSession; shared: string[] } | null {
+function findFastMatchFor(client: ClientSession, now: number): { partner: ClientSession; shared: string[] } | null {
   let bestCandidate: ClientSession | null = null;
-  let bestScore = -1;
+  let bestScore = -Infinity;
   let bestShared: string[] = [];
 
   for (let i = 0; i < queue.length; i++) {
@@ -518,22 +491,14 @@ function findBestMatchFor(client: ClientSession, now: number): { partner: Client
     }
     if (!canBasePair(client, candidate)) continue;
 
-    const isCrossGender = Boolean(
-      client.gender && candidate.gender && client.gender !== candidate.gender,
-    );
-
-    const clientExpired = client.priorityEndsAt !== null && now >= client.priorityEndsAt;
-    const candidateExpired = candidate.priorityEndsAt !== null && now >= candidate.priorityEndsAt;
-
-    if (!isCrossGender && !clientExpired && !candidateExpired) {
-      continue;
-    }
-
     const shared = client.interests.filter((tag) => candidate.interests.includes(tag));
     const recentPenalty =
-      client.lastPartnerId === candidate.id || candidate.lastPartnerId === client.id ? -15 : 0;
-    const crossBonus = isCrossGender ? 100 : 0;
-    const score = crossBonus + shared.length * 10 + recentPenalty;
+      client.lastPartnerId === candidate.id || candidate.lastPartnerId === client.id ? -25 : 0;
+    const waitBonus = candidate.queueJoinedAt
+      ? Math.min(8, Math.floor((now - candidate.queueJoinedAt) / 1000))
+      : 0;
+    const randomJitter = Math.random() * 5;
+    const score = shared.length * 10 + waitBonus + recentPenalty + randomJitter;
 
     if (score > bestScore) {
       bestScore = score;
@@ -549,10 +514,8 @@ function findBestMatchFor(client: ClientSession, now: number): { partner: Client
 function enqueueAndTryMatch(client: ClientSession): void {
   const now = Date.now();
   client.queueJoinedAt = now;
-  client.priorityEndsAt = now + CROSS_GENDER_PRIORITY_MS;
-  client.priorityExpiredNotified = false;
 
-  const immediate = findBestMatchFor(client, now);
+  const immediate = findFastMatchFor(client, now);
   if (immediate) {
     createRoom(client, immediate.partner, client.region, immediate.shared, false);
     return;
@@ -565,17 +528,14 @@ function enqueueAndTryMatch(client: ClientSession): void {
   safeSend(client.ws, {
     type: 'queue:joined',
     region: client.region,
-    gender: client.gender,
     interests: client.interests,
     inviteCode: null,
-    priorityEndsAt: client.priorityEndsAt,
-    priorityWindowMs: CROSS_GENDER_PRIORITY_MS,
   });
   scheduleStatsBroadcast();
 }
 
 function sweepWaitingQueue(): void {
-  if (queue.length === 0) return;
+  if (queue.length < 2) return;
   const now = Date.now();
 
   for (let i = 0; i < queue.length; i++) {
@@ -587,19 +547,7 @@ function sweepWaitingQueue(): void {
       continue;
     }
 
-    if (
-      client.priorityEndsAt !== null &&
-      now >= client.priorityEndsAt &&
-      !client.priorityExpiredNotified
-    ) {
-      client.priorityExpiredNotified = true;
-      safeSend(client.ws, {
-        type: 'queue:priority_expired',
-        message: 'Expanding match search to everyone waiting online.',
-      });
-    }
-
-    const found = findBestMatchFor(client, now);
+    const found = findFastMatchFor(client, now);
     if (found) {
       createRoom(client, found.partner, client.region, found.shared, false);
       // Restart scan cleanly because queue indices changed.
@@ -649,9 +597,6 @@ function handleClientMessage(client: ClientSession, rawText: string): void {
   }
 
   if (msgType === 'profile:update') {
-    if (typeof data.gender === 'string' && ALLOWED_GENDERS.has(data.gender as Gender)) {
-      client.gender = data.gender as Gender;
-    }
     if (typeof data.ageConfirmed === 'boolean') {
       client.ageConfirmed = data.ageConfirmed;
     }
@@ -670,7 +615,7 @@ function handleClientMessage(client: ClientSession, rawText: string): void {
       });
       return;
     }
-    if (!isWithinLimit(client.rate.joins, 10_000, 12)) {
+    if (!isWithinLimit(client.rate.joins, 10_000, 16)) {
       safeSend(client.ws, {
         type: 'error',
         code: 'RATE_LIMIT',
@@ -678,11 +623,6 @@ function handleClientMessage(client: ClientSession, rawText: string): void {
       });
       return;
     }
-
-    const gender: Gender | null =
-      typeof data.gender === 'string' && ALLOWED_GENDERS.has(data.gender as Gender)
-        ? (data.gender as Gender)
-        : client.gender;
 
     const ageConfirmed = data.ageConfirmed === true || client.ageConfirmed;
     const region: Region =
@@ -692,23 +632,13 @@ function handleClientMessage(client: ClientSession, rawText: string): void {
     const interests = sanitizeInterests(data.interests);
     const inviteCode = sanitizeInviteCode(data.inviteCode);
 
-    if (!inviteCode) {
-      if (!gender) {
-        safeSend(client.ws, {
-          type: 'error',
-          code: 'GENDER_REQUIRED',
-          message: 'Please select Male or Female before starting a chat.',
-        });
-        return;
-      }
-      if (!ageConfirmed) {
-        safeSend(client.ws, {
-          type: 'error',
-          code: 'AGE_REQUIRED',
-          message: 'You must confirm that you are 18 or older to join.',
-        });
-        return;
-      }
+    if (!inviteCode && !ageConfirmed) {
+      safeSend(client.ws, {
+        type: 'error',
+        code: 'AGE_REQUIRED',
+        message: 'You must confirm that you are 18 or older to join.',
+      });
+      return;
     }
 
     if (client.roomId) {
@@ -716,7 +646,6 @@ function handleClientMessage(client: ClientSession, rawText: string): void {
     }
     removeFromQueueAndInvite(client);
 
-    client.gender = gender;
     client.ageConfirmed = ageConfirmed;
     client.region = region;
     client.interests = interests;
@@ -736,15 +665,11 @@ function handleClientMessage(client: ClientSession, rawText: string): void {
       inviteRooms.set(inviteCode, client.id);
       client.inviteCode = inviteCode;
       client.queueJoinedAt = Date.now();
-      client.priorityEndsAt = Date.now() + CROSS_GENDER_PRIORITY_MS;
       safeSend(client.ws, {
         type: 'queue:joined',
         region,
-        gender: gender || 'male',
         interests,
         inviteCode,
-        priorityEndsAt: client.priorityEndsAt,
-        priorityWindowMs: CROSS_GENDER_PRIORITY_MS,
       });
       scheduleStatsBroadcast();
       return;
@@ -1146,10 +1071,8 @@ async function startServer(): Promise<void> {
       .map((cid) => clients.get(cid))
       .filter((c): c is ClientSession => Boolean(c))
       .map((c) => ({
-        gender: c.gender,
         region: c.region,
         waitSeconds: c.queueJoinedAt ? Math.max(0, Math.floor((now - c.queueJoinedAt) / 1000)) : 0,
-        priorityActive: c.priorityEndsAt !== null && now < c.priorityEndsAt,
         inviteOnly: Boolean(c.inviteCode),
       }));
 
@@ -1158,7 +1081,6 @@ async function startServer(): Promise<void> {
       id: r.id.slice(0, 8),
       region: r.region,
       matchType: r.matchType,
-      genders: r.genders,
       connectedAt: r.connectedAt,
       messageCount: r.messageCount,
     }));
@@ -1242,14 +1164,11 @@ async function startServer(): Promise<void> {
       ws,
       isAlive: true,
       region: 'bangladesh',
-      gender: null,
       ageConfirmed: false,
       interests: [],
       inviteCode: null,
       roomId: null,
       queueJoinedAt: null,
-      priorityEndsAt: null,
-      priorityExpiredNotified: false,
       blockedClientIds: new Set(),
       lastPartnerId: null,
       reportedRoomIds: new Set(),
@@ -1287,10 +1206,10 @@ async function startServer(): Promise<void> {
     });
   });
 
-  // 1-second sweep for 12s cross-gender priority expiry & fallback pairing.
+  // Fast 150ms sweep safety net for instant random pairing.
   const matchSweep = setInterval(() => {
     sweepWaitingQueue();
-  }, 1000);
+  }, MATCH_SWEEP_MS);
 
   // Heartbeat to prune dead sockets & keep live counters accurate.
   const heartbeat = setInterval(() => {

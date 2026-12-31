@@ -11,9 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { Language, LiveStats, PageView } from '../types/chat';
-import { BannerAd300x250 } from './BannerAd300x250';
 import { Header } from './Header';
-import { NativeAdSlot } from './NativeAdSlot';
 
 interface LandingPageProps {
   lang: Language;
@@ -95,20 +93,8 @@ export function LandingPage({
       value: stats.totalOnline,
     },
     {
-      label: lang === 'bn' ? 'ছেলে অনলাইন' : 'Male Online',
-      value: stats.maleOnline,
-    },
-    {
-      label: lang === 'bn' ? 'মেয়ে অনলাইন' : 'Female Online',
-      value: stats.femaleOnline,
-    },
-    {
-      label: lang === 'bn' ? 'অপেক্ষায় (ছেলে)' : 'Waiting Male',
-      value: stats.waitingMale,
-    },
-    {
-      label: lang === 'bn' ? 'অপেক্ষায় (মেয়ে)' : 'Waiting Female',
-      value: stats.waitingFemale,
+      label: lang === 'bn' ? 'ম্যাচের অপেক্ষায়' : 'Waiting Now',
+      value: stats.waitingCount,
     },
     {
       label: lang === 'bn' ? 'চলমান চ্যাট' : 'Active Chats',
@@ -240,8 +226,8 @@ export function LandingPage({
 
                 <p className="mt-5 max-w-lg text-base leading-relaxed text-[#524B68] dark:text-[#B5ACC9]">
                   {lang === 'bn'
-                    ? 'কোনো সাইন-আপ, নাম, ফোন নম্বর বা ইমেইল ছাড়াই সম্পূর্ণ পরিচয় গোপন রেখে লাইভ টেক্সট চ্যাট করুন। নিজের Gender বেছে নিন এবং ১২ সেকেন্ডের স্মার্ট ম্যাচিংয়ে নতুন কারও সঙ্গে গল্প করুন।'
-                    : 'Start anonymous one-on-one text chats with zero sign-up, phone numbers, or profiles. Select your gender, confirm 18+, and get paired with our 12-second smart matching engine.'}
+                    ? 'কোনো সাইন-আপ, নাম, ফোন নম্বর বা Gender নির্বাচন ছাড়াই সম্পূর্ণ বিজ্ঞাপনমুক্ত লাইভ টেক্সট চ্যাট করুন। ১৮+ নিশ্চিত করেই তাৎক্ষণিক ফাস্ট র‍্যান্ডম ম্যাচিংয়ে নতুন কারও সঙ্গে গল্প করুন।'
+                    : 'Start anonymous, ad-free one-on-one text chats with zero sign-up, phone numbers, or gender selection. Confirm 18+ and get paired immediately with fast random matching.'}
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -314,10 +300,10 @@ export function LandingPage({
           {/* Full-width Live Counter Strip (100% real server counts) */}
           <div
             aria-label="Live online statistics"
-            className="mt-10 grid grid-cols-2 divide-x divide-y divide-[#171226]/8 overflow-hidden rounded-2xl border border-[#171226]/10 bg-white sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0 dark:divide-[#F4F1FA]/8 dark:border-[#F4F1FA]/10 dark:bg-[#151022]"
+            className="mt-10 grid grid-cols-3 divide-x divide-[#171226]/8 overflow-hidden rounded-2xl border border-[#171226]/10 bg-white dark:divide-[#F4F1FA]/8 dark:border-[#F4F1FA]/10 dark:bg-[#151022]"
           >
             {counterItems.map((item) => (
-              <div key={item.label} className="px-4 py-4 text-center sm:px-5">
+              <div key={item.label} className="px-4 py-4 text-center sm:px-6">
                 <p className="font-mono text-2xl font-semibold text-[#171226] tabular-nums dark:text-[#F4F1FA]">
                   {item.value}
                 </p>
@@ -327,8 +313,8 @@ export function LandingPage({
           </div>
           <p className="mt-2.5 text-center text-[11px] text-[#6F6785] dark:text-[#8E84A6]">
             {lang === 'bn'
-              ? 'সব সংখ্যা সরাসরি সার্ভার থেকে আপডেট হয়। Gender ব্যবহারকারীর নিজের দেওয়া তথ্য—যাচাইকৃত পরিচয় নয়।'
-              : 'All counters update live from active server sessions. Gender is self-reported and unverified.'}
+              ? 'সব সংখ্যা সরাসরি সার্ভার থেকে রিয়েল-টাইমে আপডেট হয়। কোনো বিজ্ঞাপন বা ট্র্যাকার নেই।'
+              : 'All counters update live from active server sessions. Completely ad-free.'}
           </p>
         </section>
 
@@ -356,8 +342,8 @@ export function LandingPage({
                 </h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#524B68] dark:text-[#AEA5C6]">
                   {lang === 'bn'
-                    ? '১২ সেকেন্ডের বিপরীত Gender অগ্রাধিকারসহ রিয়েল-টাইম ম্যাচিং।'
-                    : 'Fast real-time pairing with a 12-second cross-gender priority window.'}
+                    ? 'কোনো অপেক্ষা ছাড়াই তাৎক্ষণিক ফাস্ট র‍্যান্ডম ম্যাচিং।'
+                    : 'Instant fast random pairing with zero waiting delay.'}
                 </p>
               </div>
 
@@ -400,9 +386,6 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Native Sponsored Slot */}
-        <NativeAdSlot lang={lang} />
-
         {/* How It Works */}
         <section id="how-it-works" className="mx-auto max-w-6xl px-6 py-20">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
@@ -427,14 +410,12 @@ export function LandingPage({
                     01
                   </span>
                   <h3 className="mt-1 font-display text-lg font-semibold text-[#171226] dark:text-[#F4F1FA]">
-                    {lang === 'bn'
-                      ? 'Gender নির্বাচন ও ১৮+ নিশ্চিতকরণ'
-                      : 'Select gender & confirm 18+'}
+                    {lang === 'bn' ? '১৮+ নিশ্চিতকরণ ও অঞ্চল নির্বাচন' : 'Confirm 18+ & choose region'}
                   </h3>
                   <p className="mt-1 text-sm leading-relaxed text-[#524B68] dark:text-[#AEA5C6]">
                     {lang === 'bn'
-                      ? 'ছেলে বা মেয়ে বেছে নিয়ে ১৮+ নিশ্চিত করুন। চাইলে Only Bangladesh অথবা Worldwide নির্বাচন করতে পারবেন।'
-                      : 'Choose Male or Female and confirm you are 18 or older. Filter between Only Bangladesh and Worldwide anytime.'}
+                      ? 'কোনো Gender নির্বাচন ছাড়াই শুধু ১৮+ নিশ্চিত করুন। চাইলে Only Bangladesh অথবা Worldwide নির্বাচন করতে পারবেন।'
+                      : 'No gender picker needed — just confirm 18+. Choose Only Bangladesh or Worldwide anytime.'}
                   </p>
                 </li>
                 <li>
@@ -442,14 +423,12 @@ export function LandingPage({
                     02
                   </span>
                   <h3 className="mt-1 font-display text-lg font-semibold text-[#171226] dark:text-[#F4F1FA]">
-                    {lang === 'bn'
-                      ? '১২ সেকেন্ডের স্মার্ট ম্যাচিং'
-                      : '12-second priority matching'}
+                    {lang === 'bn' ? 'তাৎক্ষণিক ফাস্ট র‍্যান্ডম ম্যাচিং' : 'Instant fast random matching'}
                   </h3>
                   <p className="mt-1 text-sm leading-relaxed text-[#524B68] dark:text-[#AEA5C6]">
                     {lang === 'bn'
-                      ? 'প্রথম ১২ সেকেন্ড বিপরীত Gender-কে অগ্রাধিকার দেওয়া হয়। এর মধ্যে ম্যাচ না হলে যেকোনো অপেক্ষমাণ ব্যবহারকারীর সঙ্গে যুক্ত হবেন।'
-                      : 'For the first 12 seconds, the matcher prioritizes opposite-gender pairing, then expands to anyone waiting so you never get stuck.'}
+                      ? 'কোনো ১২ সেকেন্ডের অপেক্ষা নেই—অনলাইনে অপেক্ষমাণ যেকোনো ব্যবহারকারীর সঙ্গে মুহূর্তেই যুক্ত হবেন, আর আগ্রহ মিললে আরও আগে ম্যাচ হবে।'
+                      : 'Zero waiting hold — pair instantly with anyone waiting online, with smart priority for shared interests.'}
                   </p>
                 </li>
                 <li>
@@ -546,9 +525,6 @@ export function LandingPage({
             </div>
           </div>
         </section>
-
-        {/* Isolated 300x250 Sponsored Banner */}
-        <BannerAd300x250 lang={lang} />
       </main>
 
       {/* Footer */}

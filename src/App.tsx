@@ -7,7 +7,6 @@ import { LandingPage } from './components/LandingPage';
 import type {
   ChatMessage,
   ChatPhase,
-  Gender,
   Language,
   LiveStats,
   MatchPayload,
@@ -36,10 +35,7 @@ function generateInviteCode(): string {
 
 const INITIAL_STATS: LiveStats = {
   totalOnline: 0,
-  maleOnline: 0,
-  femaleOnline: 0,
-  waitingMale: 0,
-  waitingFemale: 0,
+  waitingCount: 0,
   activeChats: 0,
 };
 
@@ -62,7 +58,6 @@ export default function App() {
   });
 
   const [region, setRegion] = useState<Region>('bangladesh');
-  const [gender, setGender] = useState<Gender | null>(null);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
 
@@ -70,7 +65,6 @@ export default function App() {
   const [stats, setStats] = useState<LiveStats>(INITIAL_STATS);
   const [phase, setPhase] = useState<ChatPhase>('idle');
   const [inviteCode, setInviteCode] = useState<string | null>(null);
-  const [priorityEndsAt, setPriorityEndsAt] = useState<number | null>(null);
   const [match, setMatch] = useState<MatchPayload | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [partnerTyping, setPartnerTyping] = useState(false);
@@ -81,7 +75,6 @@ export default function App() {
   const reconnectTimerRef = useRef<number | null>(null);
   const pendingJoinRef = useRef<{
     region: Region;
-    gender: Gender | null;
     ageConfirmed: boolean;
     interests: string[];
     inviteCode: string | null;
@@ -123,7 +116,6 @@ export default function App() {
     if (event.type === 'queue:joined') {
       setPhase('searching');
       setInviteCode(event.inviteCode);
-      setPriorityEndsAt(event.priorityEndsAt);
       setMatch(null);
       setMessages([]);
       setPartnerTyping(false);
@@ -131,15 +123,9 @@ export default function App() {
       return;
     }
 
-    if (event.type === 'queue:priority_expired') {
-      setPriorityEndsAt(null);
-      return;
-    }
-
     if (event.type === 'queue:left') {
       setPhase('idle');
       setInviteCode(null);
-      setPriorityEndsAt(null);
       setPartnerTyping(false);
       return;
     }
@@ -148,7 +134,6 @@ export default function App() {
       setPhase('connected');
       setMatch(event.payload);
       setInviteCode(null);
-      setPriorityEndsAt(null);
       setMessages([]);
       setPartnerTyping(false);
       setGame(null);
@@ -322,7 +307,6 @@ export default function App() {
             JSON.stringify({
               type: 'queue:join',
               region: pending.region,
-              gender: pending.gender,
               ageConfirmed: pending.ageConfirmed,
               interests: pending.interests,
               inviteCode: pending.inviteCode,
@@ -370,7 +354,6 @@ export default function App() {
   const joinQueue = useCallback(
     (
       targetRegion: Region,
-      targetGender: Gender | null,
       targetAgeConfirmed: boolean,
       interests: string[],
       code: string | null,
@@ -379,7 +362,6 @@ export default function App() {
       setView('chat');
       setPhase('searching');
       setInviteCode(code);
-      setPriorityEndsAt(Date.now() + 12_000);
       setMatch(null);
       setMessages([]);
       setPartnerTyping(false);
@@ -388,7 +370,6 @@ export default function App() {
       const sent = sendEvent({
         type: 'queue:join',
         region: targetRegion,
-        gender: targetGender,
         ageConfirmed: targetAgeConfirmed,
         interests,
         inviteCode: code,
@@ -397,7 +378,6 @@ export default function App() {
       if (!sent) {
         pendingJoinRef.current = {
           region: targetRegion,
-          gender: targetGender,
           ageConfirmed: targetAgeConfirmed,
           interests,
           inviteCode: code,
@@ -434,7 +414,7 @@ export default function App() {
     if (roomParam) {
       const sanitized = roomParam.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (sanitized.length >= 4 && sanitized.length <= 10) {
-        joinQueue(region, gender, ageConfirmed, selectedInterests, sanitized);
+        joinQueue(region, ageConfirmed, selectedInterests, sanitized);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -448,32 +428,22 @@ export default function App() {
     });
   };
 
-  const handleGenderChange = (nextGender: Gender) => {
-    setGender(nextGender);
-    sendEvent({
-      type: 'profile:update',
-      gender: nextGender,
-      ageConfirmed,
-      region,
-    });
-  };
-
   const handleStartFlow = () => {
-    if (gender && ageConfirmed) {
+    if (ageConfirmed) {
       const url = new URL(window.location.href);
       if (url.searchParams.has('room')) {
         url.searchParams.delete('room');
         window.history.replaceState({}, '', url.toString());
       }
-      joinQueue(region, gender, ageConfirmed, selectedInterests, null);
+      joinQueue(region, ageConfirmed, selectedInterests, null);
     } else {
       setView('gender');
     }
   };
 
-  const handleGenderContinue = () => {
-    if (!gender || !ageConfirmed) return;
-    joinQueue(region, gender, ageConfirmed, selectedInterests, null);
+  const handleQuickStartContinue = () => {
+    if (!ageConfirmed) return;
+    joinQueue(region, ageConfirmed, selectedInterests, null);
   };
 
   const handleCreateInviteRoom = () => {
@@ -481,7 +451,7 @@ export default function App() {
     const url = new URL(window.location.href);
     url.searchParams.set('room', code);
     window.history.replaceState({}, '', url.toString());
-    joinQueue(region, gender, ageConfirmed, selectedInterests, code);
+    joinQueue(region, ageConfirmed, selectedInterests, code);
   };
 
   const handleBackHome = () => {
@@ -494,7 +464,6 @@ export default function App() {
     setView('landing');
     setPhase('idle');
     setInviteCode(null);
-    setPriorityEndsAt(null);
     setMatch(null);
     setMessages([]);
     setPartnerTyping(false);
@@ -522,11 +491,11 @@ export default function App() {
 
   const handleSwitchRegion = (nextRegion: Region) => {
     setRegion(nextRegion);
-    joinQueue(nextRegion, gender, ageConfirmed, selectedInterests, null);
+    joinQueue(nextRegion, ageConfirmed, selectedInterests, null);
   };
 
   const handleNextStranger = () => {
-    if (!gender || !ageConfirmed) {
+    if (!ageConfirmed) {
       setView('gender');
       return;
     }
@@ -535,7 +504,7 @@ export default function App() {
       url.searchParams.delete('room');
       window.history.replaceState({}, '', url.toString());
     }
-    joinQueue(region, gender, ageConfirmed, selectedInterests, null);
+    joinQueue(region, ageConfirmed, selectedInterests, null);
   };
 
   const handleNavigatePage = (page: PageView) => {
@@ -573,8 +542,6 @@ export default function App() {
     return (
       <GenderSelectView
         lang={lang}
-        gender={gender}
-        onGenderChange={handleGenderChange}
         ageConfirmed={ageConfirmed}
         onAgeConfirmChange={setAgeConfirmed}
         region={region}
@@ -585,7 +552,7 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onBack={handleBackHome}
-        onContinue={handleGenderContinue}
+        onContinue={handleQuickStartContinue}
       />
     );
   }
@@ -599,7 +566,6 @@ export default function App() {
         region={region}
         selectedInterests={selectedInterests}
         inviteCode={inviteCode}
-        priorityEndsAt={priorityEndsAt}
         match={match}
         messages={messages}
         partnerTyping={partnerTyping}
